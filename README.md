@@ -135,3 +135,4 @@ alquiler, sublicencia o uso comercial** de cualquier parte de este proyecto
 ---
 
 *Desarrollado con Tauri 2, Rust y Three.js.*
+
