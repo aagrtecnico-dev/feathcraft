@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK (Tauri)
+    name: Build Android APK (Tauri Release)
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -42,17 +42,25 @@ jobs:
       - name: Build frontend
         run: npm run build:frontend
 
-      - name: Build Android APK (debug)
+      - name: Build Android APK (Release)
         run: |
           export ANDROID_HOME=$ANDROID_SDK_ROOT
           export NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125
           npx tauri android init
-          npx tauri android build --debug --apk --target aarch64
+          npx tauri android build --apk --target aarch64
+
+      - name: Sign Release APK
+        run: |
+          KEYSTORE_PATH=$RUNNER_TEMP/release.keystore
+          keytool -genkeypair -v -keystore $KEYSTORE_PATH -alias feathcraft -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=Feathcraft,O=Dev,C=ES"
+          APK_PATH=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          $ANDROID_SDK_ROOT/build-tools/34.0.0/zipalign -v -p 4 "$APK_PATH" "$RUNNER_TEMP/aligned.apk"
+          $ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner sign --ks $KEYSTORE_PATH --ks-pass pass:android123 --key-pass pass:android123 --out "$RUNNER_TEMP/feathcraft-release-signed.apk" "$RUNNER_TEMP/aligned.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: feathcraft-debug-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk
+          name: feathcraft-release-apk
+          path: ${{ runner.temp }}/feathcraft-release-signed.apk
           retention-days: 14
           if-no-files-found: warn
